@@ -46,10 +46,16 @@ export class ToastManager {
       error: '&#10007;',    // ✗
     };
 
-    el.innerHTML = `
-      <span class="toast-icon">${iconMap[type]}</span>
-      <span class="toast-message">${message}</span>
-    `;
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'toast-icon';
+    iconSpan.innerHTML = iconMap[type];
+
+    const msgSpan = document.createElement('span');
+    msgSpan.className = 'toast-message';
+    msgSpan.textContent = message;
+
+    el.appendChild(iconSpan);
+    el.appendChild(msgSpan);
 
     this.toastContainer.appendChild(el);
 

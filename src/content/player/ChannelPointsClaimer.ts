@@ -9,13 +9,12 @@ export class ChannelPointsClaimer {
   private pollInterval: number | null = null;
   private enabled = true;
   private destroyed = false;
+  private claimedButtons = new WeakSet<HTMLElement>();
 
   private static CLAIM_SELECTORS = [
     'button[aria-label="Claim Bonus"]',
-    'div.claimable-bonus__icon',
-    'button.ScCoreButtonSuccess-sc-ocjdkq-0',
-    '[data-test-selector="community-points-summary"] button',
-    '.community-points-summary button.ScCoreButtonSuccess',
+    'button[aria-label*="Claim Bonus" i]',
+    '.claimable-bonus__icon',
   ];
 
   constructor(enabled: boolean = true) {
@@ -80,10 +79,14 @@ export class ChannelPointsClaimer {
   }
 
   private claimWithDelay(btn: HTMLElement): void {
+    // Avoid queueing duplicate clicks on the same button
+    if (this.claimedButtons.has(btn)) return;
+    this.claimedButtons.add(btn);
+
     // Random delay 500-2000ms to look natural
     const delay = 500 + Math.random() * 1500;
     setTimeout(() => {
-      if (this.destroyed || !this.enabled) return;
+      if (this.destroyed || !this.enabled || !btn.isConnected) return;
       try {
         btn.click();
         console.log('[Alt Player] Channel points claimed!');

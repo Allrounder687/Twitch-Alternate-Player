@@ -130,34 +130,36 @@ function injectPlayerButton() {
 
   if (!controlGroup) return;
 
-  const btn =
-    (document.getElementById('kreo-alt-player-btn') as HTMLButtonElement) ||
-    document.createElement('button');
-  if (!btn.id) {
-    btn.id = 'kreo-alt-player-btn';
-    controlGroup.insertBefore(btn, controlGroup.firstChild);
+  const existingBtn = document.getElementById('kreo-alt-player-btn') as HTMLButtonElement | null;
+  const desiredLabel = playerEnabled ? 'Use Default Player' : 'Alt Player';
+
+  if (existingBtn && controlGroup.contains(existingBtn)) {
+    if (existingBtn.innerText !== desiredLabel) {
+      existingBtn.innerText = desiredLabel;
+    }
+    return;
   }
 
-  const applyStyles = () => {
-    btn.style.setProperty('background-color', 'transparent', 'important');
-    btn.style.color = 'white';
-    btn.style.borderRadius = '4px';
-    btn.style.fontWeight = '600';
-    btn.style.fontSize = '12px';
-    btn.style.padding = '0 8px';
-    btn.style.height = '30px';
-    btn.style.margin = '0 4px';
-    btn.style.display = 'flex';
-    btn.style.alignItems = 'center';
-    btn.style.justifyContent = 'center';
-    btn.style.cursor = 'pointer';
-    btn.style.border = 'none';
-    btn.style.transition = 'background-color 0.2s';
-    btn.style.fontFamily = 'inherit';
-    btn.innerText = playerEnabled ? 'Use Default Player' : 'Alt Player';
-  };
+  const btn = existingBtn || document.createElement('button');
+  btn.id = 'kreo-alt-player-btn';
+  controlGroup.insertBefore(btn, controlGroup.firstChild);
 
-  applyStyles();
+  btn.style.setProperty('background-color', 'transparent', 'important');
+  btn.style.color = 'white';
+  btn.style.borderRadius = '4px';
+  btn.style.fontWeight = '600';
+  btn.style.fontSize = '12px';
+  btn.style.padding = '0 8px';
+  btn.style.height = '30px';
+  btn.style.margin = '0 4px';
+  btn.style.display = 'flex';
+  btn.style.alignItems = 'center';
+  btn.style.justifyContent = 'center';
+  btn.style.cursor = 'pointer';
+  btn.style.border = 'none';
+  btn.style.transition = 'background-color 0.2s';
+  btn.style.fontFamily = 'inherit';
+  btn.innerText = desiredLabel;
 
   btn.onmouseover = () => (btn.style.backgroundColor = 'rgba(255, 255, 255, 0.15)');
   btn.onmouseout = () => (btn.style.backgroundColor = 'transparent');

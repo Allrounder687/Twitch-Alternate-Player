@@ -287,10 +287,22 @@ export function createCustomControls(
   // === AD SHIELD INDICATOR ===
   const adShieldIcon = controlsBar.querySelector('.ad-shield-icon') as HTMLElement;
   let adBlockCount = 0;
+  let showAdNotifications = true;
+
+  chrome.storage.sync.get(['showAdNotifications'], (data) => {
+    showAdNotifications = data.showAdNotifications !== false;
+  });
+
+  const storageChangedListener = (changes: Record<string, chrome.storage.StorageChange>) => {
+    if (changes.showAdNotifications) {
+      showAdNotifications = changes.showAdNotifications.newValue !== false;
+    }
+  };
+  chrome.storage.sync.onChanged.addListener(storageChangedListener);
 
   const adBlockedHandler = () => {
     adBlockCount++;
-    adShieldIcon.title = `Ad filter: ${adBlockCount} ad${adBlockCount > 1 ? 's' : ''} filtered`;
+    adShieldIcon.title = `Ad filter: ${adBlockCount} ad${adBlockCount > 1 ? 's' : ''} detected/filtered`;
 
     // Pulse animation + active color
     adShieldIcon.classList.remove('pulse');
@@ -300,10 +312,12 @@ export function createCustomControls(
 
     setTimeout(() => adShieldIcon.classList.remove('ad-shield-active'), 2000);
 
-    // Show toast
-    videoElement.dispatchEvent(new CustomEvent('twitch-show-toast', {
-      detail: { message: `Ad segment filtered (${adBlockCount} total)`, type: 'success' },
-    }));
+    // Show toast only if enabled
+    if (showAdNotifications) {
+      videoElement.dispatchEvent(new CustomEvent('twitch-show-toast', {
+        detail: { message: `Ad detected — switching stream (${adBlockCount} total)`, type: 'success' },
+      }));
+    }
   };
 
   videoElement.addEventListener('twitch-ad-blocked', adBlockedHandler);
@@ -343,7 +357,6 @@ export function createCustomControls(
   ccBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 12h2m6 0h2M7 8h4m6 0h-4"/></svg>`;
 
   let ccEnabled = false;
-  const hlsInstance = videoController.getHlsInstance();
 
   // Check for subtitle tracks when HLS manifest is parsed
   const checkCCTracks = () => {
@@ -755,6 +768,7 @@ export function createCustomControls(
       videoContainer.removeEventListener('wheel', wheelHandler);
       videoElement.removeEventListener('twitch-ad-blocked', adBlockedHandler);
       document.removeEventListener('twitch-points-claimed', pointsClaimedHandler);
+      chrome.storage.sync.onChanged.removeListener(storageChangedListener);
       window.clearInterval(ccCheckInterval);
     },
     controlsBar,

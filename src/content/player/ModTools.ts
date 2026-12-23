@@ -4,10 +4,12 @@
  * Only shows mod tools if user has mod badges in the channel.
  */
 
-const OAUTH_SCOPES = 'chat:edit channel:moderate moderator:manage:chat_messages';
+const OAUTH_SCOPES = 'chat:edit chat:read channel:moderate moderator:manage:banned_users moderator:manage:chat_settings moderator:manage:chat_messages moderation:read';
 
 interface ModToolsConfig {
   accessToken: string | null;
+  clientId: string;
+  broadcasterId: string;
   username: string;
   userId: string;
   isMod: boolean;
@@ -20,7 +22,7 @@ export class ModTools {
   private panel: HTMLElement | null = null;
   private modBtn: HTMLElement | null = null;
   private authIndicator: HTMLElement | null = null;
-  private config: ModToolsConfig = { accessToken: null, username: '', userId: '', isMod: false };
+  private config: ModToolsConfig = { accessToken: null, clientId: '', broadcasterId: '', username: '', userId: '', isMod: false };
   private ws: WebSocket | null = null;
   private destroyed = false;
   private contextMenu: HTMLElement | null = null;
@@ -313,38 +315,43 @@ export class ModTools {
 
     const clientId = data.modClientId;
     if (!clientId) {
-      this.showSetupInstructions();
+      await this.showSetupInstructions();
       return;
     }
+    this.config.clientId = clientId;
 
-    const redirectUri = chrome.identity?.getRedirectURL?.() || '';
+    // chrome.identity is unavailable in content scripts — proxy through background worker
+    const redirectRes = await new Promise<{ redirectUrl?: string }>((resolve) => {
+      chrome.runtime.sendMessage({ action: 'GET_OAUTH_REDIRECT_URL' }, (res) => {
+        resolve(chrome.runtime.lastError ? {} : (res || {}));
+      });
+    });
+
+    const redirectUri = redirectRes.redirectUrl || '';
     if (!redirectUri) {
       this.showModToast('chrome.identity API not available');
       return;
     }
 
-    const authUrl = `https://id.twitch.tv/oauth2/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=${encodeURIComponent(OAUTH_SCOPES)}&force_verify=true`;
+    const authUrl = `https://id.twitch.tv/oauth2/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=${encodeURIComponent(OAUTH_SCOPES)}&force_verify=true`;
 
-    if (chrome.identity?.launchWebAuthFlow) {
-      chrome.identity.launchWebAuthFlow(
-        { url: authUrl, interactive: true },
-        (responseUrl) => {
-          if (chrome.runtime.lastError || !responseUrl) {
-            this.showModToast('OAuth failed or was cancelled');
-            return;
-          }
-          this.handleOAuthCallback(responseUrl);
-        }
-      );
-    } else {
-      window.open(authUrl, '_blank', 'width=500,height=700');
-      this.showModToast('Complete authentication in the popup window');
-    }
+    chrome.runtime.sendMessage({ action: 'LAUNCH_OAUTH', authUrl }, (res) => {
+      if (chrome.runtime.lastError || !res || res.error || !res.responseUrl) {
+        this.showModToast(res?.error || 'OAuth failed or was cancelled');
+        return;
+      }
+      this.handleOAuthCallback(res.responseUrl);
+    });
   }
 
-  private showSetupInstructions(): void {
+  private async showSetupInstructions(): Promise<void> {
     if (!this.panel) return;
-    const redirectUrl = chrome.identity?.getRedirectURL?.() || '(unavailable)';
+    const redirectRes = await new Promise<{ redirectUrl?: string }>((resolve) => {
+      chrome.runtime.sendMessage({ action: 'GET_OAUTH_REDIRECT_URL' }, (res) => {
+        resolve(chrome.runtime.lastError ? {} : (res || {}));
+      });
+    });
+    const redirectUrl = redirectRes.redirectUrl || '(unavailable)';
 
     this.panel.innerHTML = `
       <div class="mod-panel-header">
@@ -452,49 +459,60 @@ export class ModTools {
     }
   }
 
+  private async helixRequest(path: string, options: RequestInit = {}): Promise<Response | null> {
+    if (!this.config.accessToken || !this.config.clientId) return null;
+    const headers: Record<string, string> = {
+      'Client-ID': this.config.clientId,
+      'Authorization': `Bearer ${this.config.accessToken}`,
+      'Content-Type': 'application/json',
+      ...((options.headers as Record<string, string>) || {}),
+    };
+    return fetch(`https://api.twitch.tv/helix${path}`, { ...options, headers });
+  }
+
+  private async lookupUserId(login: string): Promise<string | null> {
+    const res = await this.helixRequest(`/users?login=${encodeURIComponent(login)}`);
+    if (!res?.ok) return null;
+    const data = await res.json();
+    return data?.data?.[0]?.id || null;
+  }
+
   private async checkModStatus(): Promise<void> {
     if (!this.config.accessToken) return;
 
     try {
-      // Use the stored mod client ID
       const storedData = await new Promise<Record<string, any>>((resolve) => {
         chrome.storage.local.get(['modClientId'], (d) => resolve(d));
       });
-      const clientId = storedData.modClientId || '';
-
-      const headers: Record<string, string> = {
-        'Client-ID': clientId,
-        'Content-Type': 'application/json',
-      };
-      if (this.deviceId) {
-        headers['X-Device-Id'] = this.deviceId;
-      }
-      if (this.config.accessToken) {
-        headers['Authorization'] = `OAuth ${this.config.accessToken}`;
+      this.config.clientId = storedData.modClientId || '';
+      if (!this.config.clientId) {
+        this.config.isMod = false;
+        return;
       }
 
-      const query = `
-        query UserModerationStatus($channelLogin: String!) {
-          user(login: $channelLogin) {
-            self {
-              isModerator
-            }
-          }
-        }
-      `;
+      // Resolve broadcaster user ID via Helix
+      const broadcasterId = await this.lookupUserId(this.channel);
+      if (!broadcasterId) {
+        this.config.isMod = false;
+        return;
+      }
+      this.config.broadcasterId = broadcasterId;
 
-      const res = await fetch('https://gql.twitch.tv/gql', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          query,
-          variables: { channelLogin: this.channel },
-        }),
-      });
+      // Broadcaster is always mod of their own channel
+      if (this.config.userId && this.config.userId === broadcasterId) {
+        this.config.isMod = true;
+        return;
+      }
 
-      if (res.ok) {
-        const data = await res.json();
-        this.config.isMod = data?.data?.user?.self?.isModerator === true;
+      // Check moderator status via Helix (requires moderation:read scope)
+      const modRes = await this.helixRequest(
+        `/moderation/moderators?broadcaster_id=${encodeURIComponent(broadcasterId)}&user_id=${encodeURIComponent(this.config.userId)}`
+      );
+      if (modRes?.ok) {
+        const modData = await modRes.json();
+        this.config.isMod = Array.isArray(modData?.data) && modData.data.length > 0;
+      } else {
+        this.config.isMod = false;
       }
     } catch {
       this.config.isMod = false;
@@ -545,14 +563,65 @@ export class ModTools {
     this.ws.send(`PRIVMSG #${this.channel} :${message}`);
   }
 
-  sendIRCCommand(command: string): void {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
-      this.showModToast('Not connected to chat');
+  async sendIRCCommand(command: string): Promise<void> {
+    // Twitch removed IRC slash commands in Feb 2023 — dispatch via Helix REST API
+    if (!this.config.accessToken || !this.config.clientId || !this.config.broadcasterId || !this.config.userId) {
+      this.showModToast('Authenticate with Mod Tools first');
       return;
     }
-    // IRC commands are sent as messages
-    this.ws.send(`PRIVMSG #${this.channel} :${command}`);
-    this.showModToast(`Sent: ${command}`);
+
+    const parts = command.trim().split(/\s+/);
+    const cmd = parts[0].toLowerCase();
+    const broadcasterId = encodeURIComponent(this.config.broadcasterId);
+    const moderatorId = encodeURIComponent(this.config.userId);
+
+    try {
+      if (cmd === '/timeout' || cmd === '/ban') {
+        const targetLogin = parts[1];
+        if (!targetLogin) return;
+        const targetId = await this.lookupUserId(targetLogin);
+        if (!targetId) {
+          this.showModToast(`User "${targetLogin}" not found`);
+          return;
+        }
+        const body: Record<string, any> = { data: { user_id: targetId } };
+        if (cmd === '/timeout') {
+          body.data.duration = parseInt(parts[2] || '600', 10);
+        }
+        const res = await this.helixRequest(
+          `/moderation/bans?broadcaster_id=${broadcasterId}&moderator_id=${moderatorId}`,
+          { method: 'POST', body: JSON.stringify(body) }
+        );
+        this.showModToast(res?.ok ? `Applied: ${command}` : `Failed (${res?.status || 'err'}): ${command}`);
+        return;
+      }
+
+      const settingsMap: Record<string, Record<string, any>> = {
+        '/slow': { slow_mode: true, slow_mode_wait_time: parseInt(parts[1] || '30', 10) },
+        '/slowoff': { slow_mode: false },
+        '/subscribers': { subscriber_mode: true },
+        '/subscribersoff': { subscriber_mode: false },
+        '/emoteonly': { emote_mode: true },
+        '/emoteonlyoff': { emote_mode: false },
+        '/followers': { follower_mode: true, follower_mode_duration: parseInt(parts[1] || '10', 10) },
+        '/followersoff': { follower_mode: false },
+      };
+
+      const settingsBody = settingsMap[cmd];
+      if (settingsBody) {
+        const res = await this.helixRequest(
+          `/chat/settings?broadcaster_id=${broadcasterId}&moderator_id=${moderatorId}`,
+          { method: 'PATCH', body: JSON.stringify(settingsBody) }
+        );
+        this.showModToast(res?.ok ? `Updated: ${command}` : `Failed (${res?.status || 'err'}): ${command}`);
+        return;
+      }
+
+      // Fallback for non-mod chat messages
+      this.sendChatMessage(command);
+    } catch {
+      this.showModToast(`Error executing: ${command}`);
+    }
   }
 
   private updateChatInputArea(): void {
@@ -597,6 +666,7 @@ export class ModTools {
 
   private disconnect(): void {
     this.config.accessToken = null;
+    this.config.broadcasterId = '';
     this.config.username = '';
     this.config.userId = '';
     this.config.isMod = false;

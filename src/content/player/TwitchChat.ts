@@ -193,7 +193,9 @@ export class TwitchChat {
       if (privmsgIdx === -1) return null;
 
       // Extract username from prefix
-      const prefix = rest.substring(1, rest.indexOf(' '));
+      const spaceIdx = rest.indexOf(' ');
+      if (spaceIdx === -1) return null;
+      const prefix = rest.substring(1, spaceIdx);
       const username = prefix.split('!')[0];
 
       // Extract message content
@@ -297,37 +299,51 @@ export class TwitchChat {
   private processMessageEmotes(msg: ChatMessage): string {
     let text = msg.message;
 
-    // First apply Twitch native emotes (position-based)
+    // First apply Twitch native emotes (position-based), escaping all non-emote text slices
     if (Object.keys(msg.emotes).length > 0) {
-      // Collect all emote positions
       const replacements: { start: number; end: number; emoteId: string }[] = [];
       for (const [emoteId, positions] of Object.entries(msg.emotes)) {
         for (const pos of positions) {
           const [start, end] = pos.split('-').map(Number);
-          replacements.push({ start, end, emoteId });
+          if (Number.isFinite(start) && Number.isFinite(end) && end >= start) {
+            replacements.push({ start, end, emoteId });
+          }
         }
       }
-      // Sort by position descending so replacements don't shift indices
-      replacements.sort((a, b) => b.start - a.start);
+      replacements.sort((a, b) => a.start - b.start);
 
-      const chars = [...text]; // Handle multi-byte chars
+      const chars = [...text]; // Handle multi-byte Unicode code points
+      let result = '';
+      let cursor = 0;
       for (const r of replacements) {
+        if (r.start < cursor || r.start >= chars.length) continue;
+        result += this.escapeHtml(chars.slice(cursor, r.start).join(''));
         const emoteName = chars.slice(r.start, r.end + 1).join('');
-        const img = `<img class="irc-emote" src="https://static-cdn.jtvnw.net/emoticons/v2/${r.emoteId}/default/dark/1.0" alt="${this.escapeHtml(emoteName)}" title="${this.escapeHtml(emoteName)}">`;
-        chars.splice(r.start, r.end - r.start + 1, img);
+        const safeEmoteId = this.escapeHtml(r.emoteId);
+        const safeEmoteName = this.escapeHtml(emoteName);
+        result += `<img class="irc-emote" src="https://static-cdn.jtvnw.net/emoticons/v2/${safeEmoteId}/default/dark/1.0" alt="${safeEmoteName}" title="${safeEmoteName}">`;
+        cursor = r.end + 1;
       }
-      text = chars.join('');
+      if (cursor < chars.length) {
+        result += this.escapeHtml(chars.slice(cursor).join(''));
+      }
+      text = result;
     } else {
       text = this.escapeHtml(text);
     }
 
-    // Then apply BTTV/FFZ/7TV emotes (word-based replacement)
+    // Then apply BTTV/FFZ/7TV emotes (word-based replacement on text nodes only)
     text = this.emoteManager.replaceEmotesInHtml(text);
 
-    // Highlight @mentions in text
+    // Highlight @mentions in text nodes only (never inside <img> attributes)
     if (this.twitchUsername) {
       const mentionRegex = new RegExp(`(@${this.escapeRegExp(this.twitchUsername)})`, 'gi');
-      text = text.replace(mentionRegex, '<span class="irc-mention-highlight">$1</span>');
+      const parts = text.split(/(<[^>]+>)/);
+      for (let i = 0; i < parts.length; i++) {
+        if (parts[i].startsWith('<')) continue;
+        parts[i] = parts[i].replace(mentionRegex, '<span class="irc-mention-highlight">$1</span>');
+      }
+      text = parts.join('');
     }
 
     return text;

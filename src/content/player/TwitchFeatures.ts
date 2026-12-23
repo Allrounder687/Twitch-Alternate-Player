@@ -61,6 +61,7 @@ export class TwitchFeatures {
   private polls: ActivePoll[] = [];
   private drops: DropProgress[] = [];
   private deviceId = '';
+  private oauthToken = '';
 
   constructor(channel: string, controlsBar: HTMLElement, videoContainer: HTMLElement) {
     this.channel = channel.toLowerCase();
@@ -69,14 +70,15 @@ export class TwitchFeatures {
   }
 
   private async init(controlsBar: HTMLElement) {
-    // Get device ID for GQL requests
+    // Get device ID and optional OAuth token for GQL requests
     try {
       const data = await new Promise<Record<string, any>>((resolve) => {
-        chrome.storage.local.get(['twitch_device_id'], (d) => resolve(d));
+        chrome.storage.local.get(['twitch_device_id', 'twitchOAuthToken'], (d) => resolve(d));
       });
       this.deviceId = data.twitch_device_id || '';
+      this.oauthToken = data.twitchOAuthToken || '';
     } catch {
-      // Continue without device ID
+      // Continue without device ID / auth
     }
 
     // Create badge button in controls
@@ -151,6 +153,9 @@ export class TwitchFeatures {
       if (this.deviceId) {
         headers['X-Device-Id'] = this.deviceId;
       }
+      if (this.oauthToken) {
+        headers['Authorization'] = `OAuth ${this.oauthToken}`;
+      }
 
       const res = await fetch('https://gql.twitch.tv/gql', {
         method: 'POST',
@@ -172,7 +177,7 @@ export class TwitchFeatures {
       query ChannelPointsPredictions($channelLogin: String!) {
         channel(name: $channelLogin) {
           id
-          channelPointsPrediction {
+          activePredictionEvents {
             id
             title
             status
@@ -191,39 +196,44 @@ export class TwitchFeatures {
     `;
 
     const data = await this.gqlQuery(query, { channelLogin: this.channel });
-    if (!data?.channel?.channelPointsPrediction) {
+    const events = data?.channel?.activePredictionEvents;
+    if (!Array.isArray(events) || events.length === 0) {
       this.predictions = [];
       return;
     }
 
-    const pred = data.channel.channelPointsPrediction;
-    if (pred.status !== 'ACTIVE' && pred.status !== 'LOCKED') {
-      this.predictions = [];
-      return;
-    }
-
-    const totalPoints = pred.outcomes.reduce((s: number, o: any) => s + (o.totalPoints || 0), 0);
-    this.predictions = [{
-      id: pred.id,
-      title: pred.title,
-      status: pred.status,
-      createdAt: pred.createdAt,
-      lockedAt: pred.lockedAt,
-      outcomes: pred.outcomes.map((o: any) => ({
-        id: o.id,
-        title: o.title,
-        color: o.color === 'BLUE' ? '#388ed6' : '#f5009b',
-        totalPoints: o.totalPoints || 0,
-        totalUsers: o.totalUsers || 0,
-        percentage: totalPoints > 0 ? Math.round((o.totalPoints / totalPoints) * 100) : 0,
-      })),
-    }];
+    this.predictions = events
+      .filter((pred: any) => pred.status === 'ACTIVE' || pred.status === 'LOCKED')
+      .map((pred: any) => {
+        const totalPoints = (pred.outcomes || []).reduce((s: number, o: any) => s + (o.totalPoints || 0), 0);
+        return {
+          id: pred.id,
+          title: pred.title,
+          status: pred.status,
+          createdAt: pred.createdAt,
+          lockedAt: pred.lockedAt,
+          outcomes: (pred.outcomes || []).map((o: any) => ({
+            id: o.id,
+            title: o.title,
+            color: o.color === 'BLUE' ? '#388ed6' : '#f5009b',
+            totalPoints: o.totalPoints || 0,
+            totalUsers: o.totalUsers || 0,
+            percentage: totalPoints > 0 ? Math.round((o.totalPoints / totalPoints) * 100) : 0,
+          })),
+        };
+      });
   }
 
   private async fetchPolls(): Promise<void> {
+    // Twitch GQL `user.polls` requires authentication (returns "unauthenticated" anonymously)
+    if (!this.oauthToken) {
+      this.polls = [];
+      return;
+    }
+
     const query = `
       query ChannelPolls($channelLogin: String!) {
-        channel(name: $channelLogin) {
+        user(login: $channelLogin) {
           id
           polls {
             edges {
@@ -246,16 +256,16 @@ export class TwitchFeatures {
     `;
 
     const data = await this.gqlQuery(query, { channelLogin: this.channel });
-    if (!data?.channel?.polls?.edges) {
+    if (!data?.user?.polls?.edges) {
       this.polls = [];
       return;
     }
 
-    this.polls = data.channel.polls.edges
+    this.polls = data.user.polls.edges
       .map((e: any) => e.node)
       .filter((p: any) => p.status === 'ACTIVE')
       .map((p: any) => {
-        const totalVotes = p.choices.reduce((s: number, c: any) => s + (c.totalVotes || 0), 0);
+        const totalVotes = (p.choices || []).reduce((s: number, c: any) => s + (c.totalVotes || 0), 0);
         return {
           id: p.id,
           title: p.title,
@@ -263,7 +273,7 @@ export class TwitchFeatures {
           startedAt: p.startedAt,
           endedAt: p.endedAt,
           totalVotes,
-          choices: p.choices.map((c: any) => ({
+          choices: (p.choices || []).map((c: any) => ({
             id: c.id,
             title: c.title,
             totalVotes: c.totalVotes || 0,
@@ -274,6 +284,12 @@ export class TwitchFeatures {
   }
 
   private async fetchDrops(): Promise<void> {
+    // DropCurrentSessionContext requires an authenticated user token
+    if (!this.oauthToken) {
+      this.drops = [];
+      return;
+    }
+
     const query = `
       query DropCurrentSessionContext {
         currentUser {

@@ -24,8 +24,12 @@ export interface StreamToken {
 
 /**
  * Fetches the PlaybackAccessToken for a given streamer.
+ * Defaults to playerType 'embed' to reduce stitched ads, falling back to 'site'.
  */
-export async function getStreamToken(channelName: string): Promise<StreamToken | null> {
+export async function getStreamToken(
+  channelName: string,
+  playerType: 'embed' | 'popout' | 'site' = 'embed'
+): Promise<StreamToken | null> {
   const query = `
     query PlaybackAccessToken_Template($login: String!, $isLive: Boolean!, $playerType: String!) {
       streamPlaybackAccessToken(channelName: $login, params: {platform: "web", playerBackend: "mediaplayer", playerType: $playerType}) @include(if: $isLive) {
@@ -51,7 +55,7 @@ export async function getStreamToken(channelName: string): Promise<StreamToken |
       variables: {
         isLive: true,
         login: channelName.toLowerCase(),
-        playerType: 'site',
+        playerType,
       },
     }),
   });
@@ -76,6 +80,11 @@ export async function getStreamToken(channelName: string): Promise<StreamToken |
     };
   }
 
+  // Fallback to 'site' if 'embed' returned no token
+  if (playerType === 'embed') {
+    return getStreamToken(channelName, 'site');
+  }
+
   // No token means streamer is likely offline
   console.warn('[TwitchAPI] No streamPlaybackAccessToken — streamer may be offline.');
   return null;
@@ -98,7 +107,6 @@ export function getStreamUrl(channelName: string, token: StreamToken): string {
     playlist_include_framerate: 'true',
     reassignments_supported: 'true',
     cdm: 'wv',
-    player_version: '1.30.0',
   });
 
   return `https://usher.ttvnw.net/api/channel/hls/${channelName.toLowerCase()}.m3u8?${params.toString()}`;

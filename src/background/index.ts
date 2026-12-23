@@ -87,6 +87,52 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
+  if (message.action === 'GET_OAUTH_REDIRECT_URL') {
+    const redirectUrl = chrome.identity?.getRedirectURL?.() || '';
+    sendResponse({ redirectUrl });
+    return false;
+  }
+
+  if (message.action === 'LAUNCH_OAUTH') {
+    const { authUrl } = message;
+    if (!chrome.identity?.launchWebAuthFlow) {
+      sendResponse({ error: 'chrome.identity API not available' });
+      return false;
+    }
+    chrome.identity.launchWebAuthFlow(
+      { url: authUrl, interactive: true },
+      (responseUrl) => {
+        if (chrome.runtime.lastError || !responseUrl) {
+          sendResponse({ error: chrome.runtime.lastError?.message || 'OAuth failed or was cancelled' });
+        } else {
+          sendResponse({ responseUrl });
+        }
+      }
+    );
+    return true; // Keep channel open for async
+  }
+
+  if (message.action === 'GET_STREAM_URL_FRESH') {
+    const streamer = message.streamerName;
+    const playerType = message.playerType || 'popout';
+    streamCache.delete(streamer);
+    getStreamToken(streamer, playerType)
+      .then((token) => {
+        if (token) {
+          const url = getStreamUrl(streamer, token);
+          streamCache.set(streamer, { url, timestamp: Date.now() });
+          sendResponse({ url });
+        } else {
+          sendResponse({ error: 'Failed to get stream token.' });
+        }
+      })
+      .catch((err) => {
+        console.error('[Background] GET_STREAM_URL_FRESH error:', err?.message || String(err));
+        sendResponse({ error: err?.message || 'Unknown error fetching stream' });
+      });
+    return true;
+  }
+
   // Fallback for any other messages
   sendResponse();
   return false;
@@ -124,23 +170,8 @@ function updateExtensionIcon(isEnabled: boolean) {
   chrome.action.setIcon({ path: iconPath });
 }
 
-// Listen for tab updates to inject content scripts when needed
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (changeInfo.status === 'complete' && tab.url?.includes('twitch.tv')) {
-    chrome.storage.sync.get(['isEnabled', 'streamerName'], (data) => {
-      if (data.isEnabled && data.streamerName) {
-        chrome.scripting
-          .executeScript({
-            target: { tabId },
-            files: ['content.js'],
-          })
-          .catch((err) =>
-            console.error('[Background] Error injecting content script:', err?.message || String(err))
-          );
-      }
-    });
-  }
-});
+// content.js is already injected via manifest.json content_scripts on *://*.twitch.tv/*
+// (removing duplicate chrome.tabs.onUpdated executeScript injection)
 
 // Initialize the extension icon state
 chrome.storage.sync.get(['isEnabled'], (data) => {

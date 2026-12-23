@@ -23,7 +23,8 @@
     "https://7tv.io/*",
     "https://cdn.7tv.app/*",
     "wss://irc-ws.chat.twitch.tv/*",
-    "https://id.twitch.tv/*"
+    "https://id.twitch.tv/*",
+    "https://api.twitch.tv/*"
   ],
   "background": {
     "service_worker": "background.js",
@@ -48,11 +49,5 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  },
-  "web_accessible_resources": [
-    {
-      "resources": ["inject.js"],
-      "matches": ["*://*.twitch.tv/*"]
-    }
-  ]
+  }
 }

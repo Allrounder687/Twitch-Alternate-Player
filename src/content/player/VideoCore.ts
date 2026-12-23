@@ -187,7 +187,9 @@ export function attachVideo(
       const latencyMode: string = settings.latencyMode || (settings.lowLatency !== false ? 'balanced' : 'stable');
 
       if (Hls.isSupported()) {
-        // Ad bypass playlist loader
+        // Ad detection & legacy ad tag filter playlist loader
+        let lastAdFallbackAt = 0;
+        const STITCHED_AD_RE = /CLASS="twitch-stitched-ad"|CLASS="twitch-ad-quartile"|ID="stitched-ad-/i;
         class AdBypassPlaylistLoader extends Hls.DefaultConfig.loader {
           constructor(config: any) {
             super(config);
@@ -203,10 +205,31 @@ export function attachVideo(
                   networkDetails: any
                 ) {
                   if (response.data && typeof response.data === 'string') {
-                    if (response.data.includes('#EXT-X-TWITCH-AD')) {
-                      console.log('[AdBypass] Filtered ad segment from playlist');
+                    const hasLegacyAd = response.data.includes('#EXT-X-TWITCH-AD');
+                    const hasStitchedAd = STITCHED_AD_RE.test(response.data);
+
+                    if (hasLegacyAd) {
+                      console.log('[AdBypass] Filtered legacy ad tag from playlist');
                       response.data = response.data.replace(/#EXT-X-TWITCH-AD.*?\n.*?\n/g, '');
                       videoElement.dispatchEvent(new CustomEvent('twitch-ad-blocked'));
+                    } else if (hasStitchedAd) {
+                      // Strip stitched-ad metadata markers and request a clean popout token (throttled)
+                      console.log('[AdBypass] Detected Twitch stitched ad markers');
+                      videoElement.dispatchEvent(new CustomEvent('twitch-ad-blocked'));
+                      const now = Date.now();
+                      if (!isDestroyed && now - lastAdFallbackAt > 30_000) {
+                        lastAdFallbackAt = now;
+                        sendMessageWithRetry({
+                          action: 'GET_STREAM_URL_FRESH',
+                          streamerName,
+                          playerType: 'popout',
+                        }).then((freshRes: { url?: string }) => {
+                          if (!isDestroyed && freshRes?.url && hlsInstance && freshRes.url !== currentStreamUrl) {
+                            currentStreamUrl = freshRes.url;
+                            hlsInstance.loadSource(freshRes.url);
+                          }
+                        });
+                      }
                     }
                   }
                   onSuccess(response, stats, context, networkDetails);

@@ -4,6 +4,8 @@
  * Supports per-provider toggles via storage.
  */
 
+import { TWITCH_CLIENT_ID } from '../../background/twitch-api';
+
 interface BTTVEmote {
   id: string;
   code: string;
@@ -40,9 +42,40 @@ export class EmoteManager {
   private emoteMap = new Map<string, { url: string; provider: 'bttv' | 'ffz' | 'seventv' }>();
   private loaded = false;
   private providers: EmoteProviders = { bttv: true, ffz: true, seventv: true };
+  private userIdCache = new Map<string, string>();
 
   setProviders(providers: EmoteProviders): void {
     this.providers = providers;
+  }
+
+  private async resolveTwitchUserId(channel: string): Promise<string | null> {
+    const login = channel.toLowerCase();
+    if (/^\d+$/.test(login)) return login;
+    if (this.userIdCache.has(login)) return this.userIdCache.get(login)!;
+
+    try {
+      const res = await fetch('https://gql.twitch.tv/gql', {
+        method: 'POST',
+        headers: {
+          'Client-ID': TWITCH_CLIENT_ID,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          query: 'query($login: String!) { user(login: $login) { id } }',
+          variables: { login },
+        }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const id = data?.data?.user?.id;
+      if (id) {
+        this.userIdCache.set(login, String(id));
+        return String(id);
+      }
+    } catch {
+      // Non-critical
+    }
+    return null;
   }
 
   async loadGlobalEmotes(): Promise<void> {
@@ -67,10 +100,14 @@ export class EmoteManager {
   }
 
   async loadChannelEmotes(channel: string): Promise<void> {
+    const userId = (this.providers.bttv || this.providers.seventv)
+      ? await this.resolveTwitchUserId(channel)
+      : null;
+
     const fetches: Promise<void>[] = [];
-    if (this.providers.bttv) fetches.push(this.fetchBTTVChannel(channel));
+    if (this.providers.bttv && userId) fetches.push(this.fetchBTTVChannel(userId));
     if (this.providers.ffz) fetches.push(this.fetchFFZChannel(channel));
-    if (this.providers.seventv) fetches.push(this.fetch7TVChannel(channel));
+    if (this.providers.seventv && userId) fetches.push(this.fetch7TVChannel(userId));
     await Promise.allSettled(fetches);
   }
 
@@ -87,10 +124,10 @@ export class EmoteManager {
     }
   }
 
-  private async fetchBTTVChannel(channel: string): Promise<void> {
+  private async fetchBTTVChannel(userId: string): Promise<void> {
     try {
-      // BTTV user lookup by twitch login
-      const res = await fetch(`https://api.betterttv.net/3/cached/users/twitch/${channel}`);
+      // BTTV requires numeric Twitch user ID
+      const res = await fetch(`https://api.betterttv.net/3/cached/users/twitch/${encodeURIComponent(userId)}`);
       if (!res.ok) return;
       const data = await res.json();
       const allEmotes = [...(data.channelEmotes || []), ...(data.sharedEmotes || [])];
@@ -98,7 +135,7 @@ export class EmoteManager {
         this.emoteMap.set(e.code, { url: `https://cdn.betterttv.net/emote/${e.id}/1x`, provider: 'bttv' });
       }
     } catch {
-      // BTTV needs numeric user ID for some channels; best effort
+      // Non-critical
     }
   }
 
@@ -157,11 +194,12 @@ export class EmoteManager {
     }
   }
 
-  private async fetch7TVChannel(channel: string): Promise<void> {
+  private async fetch7TVChannel(userId: string): Promise<void> {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 5000);
-      const res = await fetch(`https://7tv.io/v3/users/twitch/${channel}`, { signal: controller.signal });
+      // 7TV v3 requires numeric Twitch user ID
+      const res = await fetch(`https://7tv.io/v3/users/twitch/${encodeURIComponent(userId)}`, { signal: controller.signal });
       clearTimeout(timeout);
       if (!res.ok) return;
       const data = await res.json();
@@ -192,7 +230,12 @@ export class EmoteManager {
       parts[i] = parts[i].replace(/\S+/g, (word) => {
         const entry = this.emoteMap.get(word);
         if (entry && this.providers[entry.provider]) {
-          return `<img class="irc-emote" src="${entry.url}" alt="${word}" title="${word}">`;
+          const safeWord = word
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+          return `<img class="irc-emote" src="${entry.url}" alt="${safeWord}" title="${safeWord}">`;
         }
         return word;
       });

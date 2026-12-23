@@ -14,7 +14,6 @@ export class PlayerContainer {
   private container: HTMLDivElement | null = null;
   private videoController: VideoController | null = null;
   private videoElement: HTMLVideoElement | null = null;
-  private adBlockCallback: (() => void) | null = null;
   private baseVideoInterval: number | null = null;
   private controlsCleanup: (() => void) | null = null;
   private originalStates = new Map<HTMLVideoElement, { muted: boolean; paused: boolean }>();
@@ -306,14 +305,19 @@ export class PlayerContainer {
       });
     };
 
+    const onWindowMouseMove = (e: MouseEvent) => { onDragMove(e); onResizeMove(e); };
+    const onWindowMouseUp = () => { onDragEnd(); onResizeEnd(); };
+
     dragBar.addEventListener('mousedown', onDragStart);
     resizeHandle.addEventListener('mousedown', onResizeStart);
-    window.addEventListener('mousemove', (e) => { onDragMove(e); onResizeMove(e); });
-    window.addEventListener('mouseup', () => { onDragEnd(); onResizeEnd(); });
+    window.addEventListener('mousemove', onWindowMouseMove);
+    window.addEventListener('mouseup', onWindowMouseUp);
 
     this.dragCleanup = () => {
       dragBar.removeEventListener('mousedown', onDragStart);
       resizeHandle.removeEventListener('mousedown', onResizeStart);
+      window.removeEventListener('mousemove', onWindowMouseMove);
+      window.removeEventListener('mouseup', onWindowMouseUp);
     };
   }
 
@@ -395,10 +399,8 @@ export class PlayerContainer {
       this.videoController = null;
     }
 
-    if (this.videoElement && this.adBlockCallback) {
-      this.videoElement.removeEventListener('twitch-ad-blocked', this.adBlockCallback);
+    if (this.videoElement) {
       this.videoElement = null;
-      this.adBlockCallback = null;
     }
 
     if (this.controlsCleanup) {
@@ -421,13 +423,12 @@ export class PlayerContainer {
     }
 
     if (this.container) {
-      this.container.classList.remove('active');
-      this.container.classList.remove('mini-mode');
+      const oldContainer = this.container;
+      this.container = null;
+      oldContainer.classList.remove('active');
+      oldContainer.classList.remove('mini-mode');
       setTimeout(() => {
-        if (this.container) {
-          this.container.remove();
-          this.container = null;
-        }
+        oldContainer.remove();
       }, 300);
     }
 
