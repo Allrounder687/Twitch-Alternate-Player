@@ -14,7 +14,18 @@
 
 ## ✨ What It Does
 
-Twitch Alternate Player intercepts Twitch stream playlists via a Manifest V3 background service worker, filters ad segments before playback, and injects a fully custom player, chat, and controls interface into any Twitch page. Everything runs locally — no servers, no proxies.
+Twitch Alternate Player intercepts Twitch stream playlists via a Manifest V3 background service worker, requests low-ad `embed` playback tokens with automatic `popout` fallback on stitched ads, and injects a fully custom player, chat, and controls interface into any Twitch page. Everything runs locally — no servers, no proxies.
+
+---
+
+## 🛠️ Recent Fixes & Upgrades
+
+- **Modern ad handling** — defaults to `embed` playback tokens (reduces stitched ads vs. `site`), detects `twitch-stitched-ad` / `twitch-ad-quartile` markers, and automatically retries with a fresh `popout` token (throttled)
+- **Channel emotes fixed** — resolves Twitch logins to numeric user IDs so BTTV and 7TV channel emotes load properly alongside FFZ
+- **Predictions, Polls & Drops** — updated Predictions to `channel.activePredictionEvents` (works anonymously); Polls and Drops activate when authenticated
+- **MV3 Mod Tools** — proxies `chrome.identity` OAuth through the background service worker and dispatches moderation actions via the Twitch Helix REST API
+- **Security & stability** — fixed XSS escaping in chat/toasts, protected `@mention` highlighting from corrupting emote tags, removed duplicate content script injection, fixed listener/container cleanup leaks, and upgraded to **hls.js 1.7.5** (0 production `npm audit` vulnerabilities)
+- **Pop-out player UX** — added native video controls (`controls playsinline`), ad-aware stream switching, and `beforeunload` HLS cleanup
 
 ---
 
@@ -73,16 +84,17 @@ When a new release is available:
 
 ### 🎬 Video Player
 - **HLS-based custom player** powered by [hls.js](https://github.com/video-dev/hls.js), bypassing Twitch's native player entirely
-- **Ad segment filtering** — intercepts the stream M3U8 playlist and strips ad markers before the player loads them
+- **Ad-aware playback** — defaults to `embed` playback tokens, strips legacy `#EXT-X-TWITCH-AD` markers, and automatically requests a fresh `popout` token when stitched ad markers (`twitch-stitched-ad` / `twitch-ad-quartile`) appear
 - **Adjustable quality** — Auto, 1080p60, 720p60, 480p, 360p, Audio Only
 - **3-tier latency control** — Ultra Low, Balanced, Stable — with migration support from legacy boolean settings
 - **Stream URL pre-fetching & caching** — the background worker caches stream tokens for 10 minutes to reduce load times
-- **Popout player** — detach the player into a standalone 640×360 popup window
+- **Popout player** — detach the player into a standalone 640×360 popup window with native playback controls and ad-aware fallback
 
 ### 💬 Chat
 - **Custom IRC-based chat** built from scratch — connects directly to Twitch IRC over WebSocket
-- **BTTV, FFZ, and 7TV emote support** — all three providers toggleable independently
+- **BTTV, FFZ, and 7TV emote support** — resolves numeric Twitch user IDs for channel emotes, with all three providers toggleable independently
 - **Username highlight** — auto-detects your Twitch username or lets you set it manually for @mention highlighting
+- **XSS-safe rendering** — HTML-escapes all non-emote chat text and toast messages, and restricts @mention highlighting to text nodes
 - **Chat sidebar toggle** — show or hide at will
 
 ### 🖥️ Multi-Stream (Up to 4 Simultaneous)
@@ -92,8 +104,13 @@ When a new release is available:
 - Sessions persist across page reloads via `chrome.storage.sync`
 
 ### 🛠️ Mod Tools
-- Full in-player moderation panel for channels you moderate
-- Dedicated `ModTools.ts` module (~22KB) with mod actions integrated directly into the player UI
+- In-player moderation panel for channels you moderate (requires your own Twitch Developer app Client ID)
+- Uses the background service worker for MV3 `chrome.identity` OAuth and executes timeouts, bans, and chat mode toggles via the **Twitch Helix REST API**
+
+### 📊 Predictions, Polls & Drops
+- Collapsible channel events panel polling Twitch GQL every 30s
+- **Predictions** work anonymously via `channel.activePredictionEvents`
+- **Polls** (`user.polls`) and **Drops** progress activate automatically when signed in via OAuth
 
 ### ⚙️ Per-Channel Settings
 - Settings are **saved per-channel** when changed while watching — quality, volume, latency mode, layout
@@ -170,25 +187,27 @@ The extension is structured as a standard Manifest V3 Chrome extension with four
 ```
 src/
 ├── background/          # Service worker (MV3)
-│   ├── index.ts         # Message handling, stream token cache, tab injection
-│   └── twitch-api.ts    # Twitch API — stream token + HLS URL resolution
+│   ├── index.ts         # Message handling, OAuth proxy, stream token cache
+│   └── twitch-api.ts    # Twitch GQL token + Usher HLS URL resolution
 │
-├── content/             # Injected into twitch.tv pages
+├── content/             # Injected into twitch.tv pages (via manifest content_scripts)
 │   ├── index.ts         # Entry point — mounts/unmounts the player
 │   └── player/
-│       ├── VideoCore.ts         # HLS playback engine (hls.js wrapper)
+│       ├── VideoCore.ts         # HLS playback engine (hls.js wrapper + ad handling)
 │       ├── ControlsUI.ts        # Custom player control bar
 │       ├── PlayerContainer.ts   # Root container, layout orchestration
-│       ├── TwitchChat.ts        # IRC WebSocket chat + message rendering
-│       ├── EmoteManager.ts      # BTTV / FFZ / 7TV emote fetching & caching
+│       ├── TwitchChat.ts        # IRC WebSocket chat + XSS-safe rendering
+│       ├── EmoteManager.ts      # BTTV / FFZ / 7TV emotes (numeric ID resolution)
+│       ├── TwitchFeatures.ts    # Predictions, Polls & Drops panel
+│       ├── ChannelPointsClaimer.ts # Auto-claim bonus points with deduplication
 │       ├── MultiStreamManager.ts # Up to 4 simultaneous stream grid
-│       ├── ModTools.ts          # Channel moderation panel
+│       ├── ModTools.ts          # Channel moderation panel (Helix REST API)
 │       ├── ThemeManager.ts      # CSS variable-based theme engine
 │       ├── ChannelSettings.ts   # Per-channel settings persistence
 │       ├── LayoutPresets.ts     # Layout mode definitions
 │       ├── ToastManager.ts      # In-player toast notifications
-│       ├── PublicAPI.ts         # Exposed API for external tool integration
-│       └── player.css           # All player/chat/controls styles (~35KB)
+│       ├── PublicAPI.ts         # CustomEvent API for external tool integration
+│       └── player.css           # All player/chat/controls styles
 │
 ├── popup/               # Extension popup (React 18)
 │   ├── index.tsx        # Full settings UI
@@ -215,11 +234,12 @@ src/
 | Language | TypeScript 5 |
 | Bundler | Webpack 5 |
 | Popup UI | React 18 |
-| Stream Playback | hls.js 1.6 |
+| Stream Playback | hls.js 1.7 |
 | Extension API | Chrome MV3 |
 | Chat Protocol | Twitch IRC over WebSocket |
+| Moderation / Events | Twitch Helix REST API & GQL |
 | Emotes | BTTV API, FFZ API, 7TV API |
-| Storage | `chrome.storage.sync` |
+| Storage | `chrome.storage.sync` & `chrome.storage.local` |
 
 ---
 
@@ -256,7 +276,7 @@ New to the codebase? Look for issues labelled [`good first issue`](../../issues?
 
 - 🧪 **Testing** — the test infrastructure is minimal; help adding proper unit/integration tests is very welcome
 - 🎨 **New theme presets** — creative themes (e.g. Catppuccin, Nord, Dracula) are easy to add and great for first contributions
-- 🇦🇨 **i18n / localization** — the UI is English-only today
+- 🌐 **i18n / localization** — the UI is English-only today
 - 📄 **Docs** — screenshots, GIFs, wiki pages, anything that helps new users get started faster
 - 🔍 **Bug reports** — if something doesn’t work on your stream or browser version, please open an issue
 
@@ -264,4 +284,4 @@ New to the codebase? Look for issues labelled [`good first issue`](../../issues?
 
 ## 📄 License
 
-MIT — see [LICENSE](./LICENSE) for details.
+MIT
