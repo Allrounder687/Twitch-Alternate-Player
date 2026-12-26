@@ -19,7 +19,11 @@ export class MultiStreamManager {
   private container: HTMLElement;
   private primaryVideoContainer: HTMLElement;
   private cells: StreamCell[] = [];
+  // Slot 0 is the primary player; slots 1–3 are secondary streams.
   private audioFocusIndex = 0;
+  private primaryVideo: HTMLVideoElement | null = null;
+  private primaryVolumeHandler: (() => void) | null = null;
+  private primaryClickHandler: (() => void) | null = null;
   private keydownHandler: ((e: KeyboardEvent) => void) | null = null;
   private destroyed = false;
   private addBtn: HTMLElement | null = null;
@@ -30,6 +34,7 @@ export class MultiStreamManager {
   ) {
     this.container = hostElement;
     this.primaryVideoContainer = primaryVideoContainer;
+    this.primaryVideo = primaryVideoContainer.querySelector('video');
   }
 
   init(controlsBar: HTMLElement): void {
@@ -55,6 +60,16 @@ export class MultiStreamManager {
 
     this.addBtn.addEventListener('click', () => this.showAddDialog());
 
+    // The existing primary mute/volume controls can also claim audio focus.
+    if (this.primaryVideo) {
+      this.primaryVolumeHandler = () => {
+        if (this.cells.length && this.primaryVideo && !this.primaryVideo.muted && this.primaryVideo.volume > 0 && this.audioFocusIndex !== 0) this.setAudioFocus(0);
+      };
+      this.primaryClickHandler = () => { if (this.cells.length) this.setAudioFocus(0); };
+      this.primaryVideo.addEventListener('volumechange', this.primaryVolumeHandler);
+      this.primaryVideo.addEventListener('click', this.primaryClickHandler);
+    }
+
     // Keyboard shortcuts: 1-4 switch audio focus
     this.keydownHandler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -62,7 +77,7 @@ export class MultiStreamManager {
       if (this.cells.length === 0) return;
 
       const num = parseInt(e.key);
-      if (num >= 1 && num <= 4 && num <= this.cells.length) {
+      if (num >= 1 && num <= this.cells.length + 1 && /^[1-4]$/.test(e.key)) {
         e.preventDefault();
         this.setAudioFocus(num - 1);
       }
@@ -232,7 +247,7 @@ export class MultiStreamManager {
 
     cell.addEventListener('click', () => {
       const idx = this.cells.findIndex(c => c.channel === channel);
-      if (idx >= 0) this.setAudioFocus(idx);
+      if (idx >= 0) this.setAudioFocus(idx + 1);
     });
 
     volumeSlider.addEventListener('input', () => {
@@ -255,10 +270,11 @@ export class MultiStreamManager {
     // Re-index
     this.cells.forEach((c, i) => c.index = i);
 
-    // Reset audio focus if needed
-    if (this.audioFocusIndex >= this.cells.length) {
-      this.audioFocusIndex = 0;
-    }
+    // Preserve the focused stream through re-indexing, or restore primary
+    // focus when the focused tile is removed.
+    const removedSlot = idx + 1;
+    if (this.audioFocusIndex === removedSlot) this.setAudioFocus(0);
+    else if (this.audioFocusIndex > removedSlot) this.audioFocusIndex--;
 
     this.updateGridLayout();
     this.persistStreams();
@@ -272,18 +288,18 @@ export class MultiStreamManager {
   }
 
   private setAudioFocus(index: number): void {
-    if (index < 0 || index >= this.cells.length) return;
+    if (index < 0 || index > this.cells.length) return;
     this.audioFocusIndex = index;
 
+    // Mute every non-selected player before unmuting the selected one.
+    if (this.primaryVideo) this.primaryVideo.muted = index !== 0;
+    this.primaryVideoContainer.classList.toggle('audio-focus', index === 0 && this.cells.length > 0);
     this.cells.forEach((cell, i) => {
-      if (i === index) {
-        cell.video.muted = false;
-        cell.element.classList.add('audio-focus');
-      } else {
-        cell.video.muted = true;
-        cell.element.classList.remove('audio-focus');
-      }
+      const selected = i + 1 === index;
+      if (!selected) cell.video.muted = true;
+      cell.element.classList.toggle('audio-focus', selected);
     });
+    if (index > 0) this.cells[index - 1].video.muted = false;
   }
 
   private getOrCreateGrid(): HTMLElement {
@@ -302,6 +318,7 @@ export class MultiStreamManager {
     const totalStreams = 1 + this.cells.length; // primary + additional
     this.container.setAttribute('data-stream-count', String(totalStreams));
 
+    this.primaryVideoContainer.classList.toggle('audio-focus', totalStreams > 1 && this.audioFocusIndex === 0);
     // CSS handles the layout via data-stream-count attribute
   }
 
@@ -312,6 +329,9 @@ export class MultiStreamManager {
 
   destroy(): void {
     this.destroyed = true;
+    if (this.primaryVideo && this.primaryVolumeHandler) this.primaryVideo.removeEventListener('volumechange', this.primaryVolumeHandler);
+    if (this.primaryVideo && this.primaryClickHandler) this.primaryVideo.removeEventListener('click', this.primaryClickHandler);
+    this.primaryVideoContainer.classList.remove('audio-focus');
     if (this.keydownHandler) {
       window.removeEventListener('keydown', this.keydownHandler);
       this.keydownHandler = null;

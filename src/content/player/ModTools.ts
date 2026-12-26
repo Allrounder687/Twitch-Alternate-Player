@@ -262,9 +262,9 @@ export class ModTools {
       if (!usernameEl || !this.config.isMod) return;
 
       e.preventDefault();
-      const username = usernameEl.textContent?.trim() || '';
-      if (!username) return;
-      this.lastTargetUsername = username.toLowerCase();
+      const username = usernameEl.dataset.login || '';
+      if (!/^[a-z0-9_]{1,25}$/.test(username)) return;
+      this.lastTargetUsername = username;
 
       // Remove existing context menu
       this.contextMenu?.remove();

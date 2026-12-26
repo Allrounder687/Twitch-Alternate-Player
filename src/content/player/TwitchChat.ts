@@ -47,7 +47,7 @@ export class TwitchChat {
     const header = document.createElement('div');
     header.className = 'irc-chat-header';
     header.innerHTML = `
-      <span class="irc-chat-title">Chat — ${this.channel}</span>
+      <span class="irc-chat-title">Chat — ${this.escapeHtml(this.channel)}</span>
       <span class="irc-chat-badge">IRC</span>
     `;
 
@@ -269,13 +269,16 @@ export class TwitchChat {
     // Process message text — replace Twitch emotes and BTTV/FFZ/7TV emotes
     const processedMessage = this.processMessageEmotes(msg);
 
+    const safeColor = /^#[0-9a-f]{6}$/i.test(msg.color) ? msg.color : DEFAULT_COLORS[0];
     el.innerHTML = `
       ${badgeHtml}
-      <span class="irc-chat-username" style="color: ${msg.color}">${this.escapeHtml(msg.displayName)}</span>
+      <span class="irc-chat-username" style="color: ${safeColor}">${this.escapeHtml(msg.displayName)}</span>
       <span class="irc-chat-separator">: </span>
       <span class="irc-chat-text">${processedMessage}</span>
     `;
 
+    const usernameEl = el.querySelector<HTMLElement>('.irc-chat-username');
+    if (usernameEl && /^[a-z0-9_]{1,25}$/i.test(msg.username)) usernameEl.dataset.login = msg.username.toLowerCase();
     this.messageList.appendChild(el);
     this.messageCount++;
 
@@ -305,7 +308,7 @@ export class TwitchChat {
       for (const [emoteId, positions] of Object.entries(msg.emotes)) {
         for (const pos of positions) {
           const [start, end] = pos.split('-').map(Number);
-          if (Number.isFinite(start) && Number.isFinite(end) && end >= start) {
+          if (Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end >= start && /^[A-Za-z0-9_-]+$/.test(emoteId)) {
             replacements.push({ start, end, emoteId });
           }
         }
@@ -316,7 +319,7 @@ export class TwitchChat {
       let result = '';
       let cursor = 0;
       for (const r of replacements) {
-        if (r.start < cursor || r.start >= chars.length) continue;
+        if (r.start < cursor || r.end >= chars.length) continue;
         result += this.escapeHtml(chars.slice(cursor, r.start).join(''));
         const emoteName = chars.slice(r.start, r.end + 1).join('');
         const safeEmoteId = this.escapeHtml(r.emoteId);
@@ -364,7 +367,7 @@ export class TwitchChat {
   private escapeHtml(str: string): string {
     const div = document.createElement('div');
     div.textContent = str;
-    return div.innerHTML;
+    return div.innerHTML.replace(/"/g, '&quot;').replace(/\x27/g, '&#39;');
   }
 
   destroy(): void {

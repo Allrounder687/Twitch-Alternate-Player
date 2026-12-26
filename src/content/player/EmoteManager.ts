@@ -235,7 +235,15 @@ export class EmoteManager {
             .replace(/"/g, '&quot;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;');
-          return `<img class="irc-emote" src="${entry.url}" alt="${safeWord}" title="${safeWord}">`;
+          let safeUrl: string;
+          try {
+            const url = new URL(entry.url);
+            if (url.protocol !== 'https:' || url.username || url.password) return word;
+            safeUrl = url.href.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+          } catch {
+            return word;
+          }
+          return `<img class="irc-emote" src="${safeUrl}" alt="${safeWord}" title="${safeWord}">`;
         }
         return word;
       });

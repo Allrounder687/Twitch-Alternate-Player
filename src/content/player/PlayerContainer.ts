@@ -48,7 +48,7 @@ export class PlayerContainer {
 
     if (!target) {
       console.error('[Alt Player] Could not find Twitch player container to overlay');
-      return;
+      return false;
     }
 
     if (getComputedStyle(target).position === 'static') {
@@ -129,7 +129,7 @@ export class PlayerContainer {
       streamerName,
       quality,
       chatContainer,
-      () => this.unmount(),
+      () => this.unmount(true),
       this.videoController
     );
     this.controlsCleanup = controls.cleanup;
@@ -206,6 +206,7 @@ export class PlayerContainer {
     this.observer.observe(target);
 
     this.startBaseVideoKiller();
+    return true;
   }
 
   private setupMiniDragResize(dragBar: HTMLElement, resizeHandle: HTMLElement) {
@@ -323,9 +324,9 @@ export class PlayerContainer {
 
   private startBaseVideoKiller() {
     this.baseVideoInterval = window.setInterval(() => {
-      const allVideos = document.querySelectorAll('video');
-      allVideos.forEach((vid) => {
-        if (vid === this.videoElement) return;
+      const allVideos = this.container?.parentElement?.querySelectorAll('video');
+      allVideos?.forEach((vid) => {
+        if (this.container?.contains(vid)) return;
 
         if (!this.originalStates.has(vid)) {
           this.originalStates.set(vid, { muted: vid.muted, paused: vid.paused });
@@ -341,7 +342,8 @@ export class PlayerContainer {
     }, 1000);
   }
 
-  public unmount() {
+  public unmount(notifyClosed = false) {
+    const wasMounted = this.container !== null;
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;
@@ -432,11 +434,14 @@ export class PlayerContainer {
       }, 300);
     }
 
-    // Notify background script
-    try {
-      chrome.runtime.sendMessage({ action: 'PLAYER_CLOSED' });
-    } catch {
-      // Context may be invalidated
+    // Only an explicit close should disable the extension globally. Internal
+    // cleanup (startup, navigation, remount) must preserve the user's setting.
+    if (notifyClosed && wasMounted) {
+      try {
+        chrome.runtime.sendMessage({ action: 'PLAYER_CLOSED' });
+      } catch {
+        // Context may be invalidated
+      }
     }
   }
 }

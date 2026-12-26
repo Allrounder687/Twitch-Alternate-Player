@@ -13,6 +13,9 @@ function getStreamerNameFromUrl(): string | null {
 
 let currentStreamer: string | null = null;
 let playerEnabled = false;
+let settingsLoaded = false;
+let mountRevision = 0;
+let lastPrefetchedStreamer: string | null = null;
 let currentVolume = 50;
 let currentQuality = 'auto';
 
@@ -67,8 +70,9 @@ export function sendMessageWithRetry(
 if (isContextValid()) {
   chrome.storage.sync.get(['isEnabled', 'volume', 'quality'], (data) => {
     if (chrome.runtime.lastError) return;
+    settingsLoaded = true;
     playerEnabled = !!data.isEnabled;
-    currentVolume = data.volume || 50;
+    currentVolume = data.volume ?? 50;
     currentQuality = data.quality || 'auto';
     checkAndMount();
   });
@@ -83,27 +87,34 @@ if (isContextValid()) {
 }
 
 const checkAndMount = async () => {
+  if (!settingsLoaded || !isContextValid()) return;
   const streamerName = getStreamerNameFromUrl();
 
   if (playerEnabled && streamerName) {
     if (currentStreamer !== streamerName) {
       currentStreamer = streamerName;
-      // Load per-channel settings merged with globals
+      const revision = ++mountRevision;
       const settings = await getChannelSettings(streamerName);
-      playerInstance.mount(
+      if (revision !== mountRevision || !playerEnabled || getStreamerNameFromUrl() !== streamerName || !isContextValid()) return;
+      const mounted = playerInstance.mount(
         streamerName,
         settings.volume ?? currentVolume,
         settings.quality ?? currentQuality
       );
+      // Twitch may create the native video container after the content script.
+      // Retry on the next check instead of marking an unsuccessful mount done.
+      if (!mounted && revision === mountRevision) currentStreamer = null;
     }
-  } else if (!streamerName || !playerEnabled) {
-    currentStreamer = null;
-    playerInstance.unmount();
-  }
-
-  // Pre-fetch if we are on a new streamer but player is disabled
-  if (streamerName && !playerEnabled && streamerName !== currentStreamer) {
-    sendMessageWithRetry({ action: 'PREFETCH_STREAM', streamerName });
+  } else {
+    if (currentStreamer !== null) {
+      currentStreamer = null;
+      ++mountRevision;
+      playerInstance.unmount();
+    }
+    if (streamerName && streamerName !== lastPrefetchedStreamer) {
+      lastPrefetchedStreamer = streamerName;
+      sendMessageWithRetry({ action: 'PREFETCH_STREAM', streamerName });
+    }
   }
 };
 

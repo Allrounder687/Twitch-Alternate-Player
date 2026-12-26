@@ -48,6 +48,11 @@ module.exports = (env, argv) => ({
     new CopyPlugin({
       patterns: [
         { from: 'public', to: '.' },
+        { from: 'LICENSE', to: 'LICENSE', toType: 'file' },
+        ...['hls.js', 'react', 'react-dom', 'scheduler', 'style-loader'].map((name) => ({
+          from: path.resolve(__dirname, 'node_modules', name, 'LICENSE'),
+          to: 'licenses/' + name + '-LICENSE.txt',
+        })),
       ],
     }),
   ],

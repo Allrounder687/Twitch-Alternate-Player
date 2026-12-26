@@ -1,9 +1,11 @@
 {
   "name": "twitch-player-extension",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "An alternative player for Twitch.tv with enhanced features",
   "scripts": {
     "build": "webpack --mode production",
+    "typecheck": "tsc --noEmit",
+    "verify-package": "node scripts/verify-package.cjs",
     "dev": "webpack --watch --mode development",
     "start": "webpack serve --mode development"
   },
