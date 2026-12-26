@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Four streams. One focused view.</title>
+  <desc id="desc">A dark violet product banner with an abstract four-stream grid and one highlighted audio source.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="360" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#100B1E"/>
+      <stop offset=".56" stop-color="#19142A"/>
+      <stop offset="1" stop-color="#130B27"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="1018" cy="132" r="428" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7C3AED" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#7C3AED" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="64" y1="117" x2="550" y2="325" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F0D8FF"/>
+      <stop offset=".57" stop-color="#BFA2FF"/>
+      <stop offset="1" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="card1" x1="675" y1="83" x2="915" y2="190" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#443084"/><stop offset="1" stop-color="#201B39"/>
+    </linearGradient>
+    <linearGradient id="card2" x1="919" y1="82" x2="1148" y2="189" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#183B50"/><stop offset="1" stop-color="#20213A"/>
+    </linearGradient>
+    <linearGradient id="card3" x1="675" y1="205" x2="915" y2="316" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#392250"/><stop offset="1" stop-color="#2A1D2D"/>
+    </linearGradient>
+    <linearGradient id="card4" x1="921" y1="205" x2="1148" y2="315" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#273B47"/><stop offset="1" stop-color="#16232F"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#FFFFFF" stroke-opacity=".035"/>
+    </pattern>
+    <clipPath id="rounded"><rect width="1200" height="360" rx="28"/></clipPath>
+    <g id="play"><circle r="18" fill="#100D1F" fill-opacity=".7"/><path d="M-5 -8L8 0L-5 8Z" fill="#F5F3FF"/></g>
+    <g id="muted"><path d="M-9 -3H-5L1 -8V8L-5 3H-9Z" fill="#B3ADCA"/><path d="M6 -6L14 6M14 -6L6 6" stroke="#B3ADCA" stroke-width="2" stroke-linecap="round"/></g>
+  </defs>
+  <g clip-path="url(#rounded)">
+    <rect width="1200" height="360" fill="url(#bg)"/>
+    <rect width="1200" height="360" fill="url(#grid)"/>
+    <rect width="1200" height="360" fill="url(#glow)"/>
+    <path d="M0 338C175 290 297 373 492 322S834 235 1200 307" fill="none" stroke="#A78BFA" stroke-opacity=".10" stroke-width="1.5"/>
+    <path d="M0 351C181 324 333 365 512 341S914 285 1200 331" fill="none" stroke="#A78BFA" stroke-opacity=".08"/>
+    <g font-family="Segoe UI, Arial, sans-serif">
+      <rect x="49" y="46" width="227" height="34" rx="17" fill="#23163F" stroke="#A78BFA" stroke-opacity=".48"/>
+      <circle cx="67" cy="63" r="4" fill="#BDA0FF"/>
+      <text x="80" y="68" fill="#D6C2FF" font-size="13" font-weight="700" letter-spacing="1.1">OPEN SOURCE / MV3</text>
+      <text x="49" y="142" fill="#FAF8FF" font-size="57" font-weight="750" letter-spacing="-1.8">Four streams.</text>
+      <text x="49" y="207" fill="url(#accent)" font-size="57" font-weight="750" letter-spacing="-1.8">One focused view.</text>
+      <text x="52" y="244" fill="#D0CADD" font-size="20">Your streams, your layout, your chat.</text>
+      <line x1="51" y1="272" x2="552" y2="272" stroke="#B8A8D8" stroke-opacity=".2"/>
+      <g font-size="13" font-weight="650" letter-spacing=".85">
+        <text x="52" y="305" fill="#BEA9F8">4-STREAM GRID</text>
+        <circle cx="188" cy="301" r="2.5" fill="#6C6686"/>
+        <text x="201" y="305" fill="#BEA9F8">AUDIO FOCUS</text>
+        <circle cx="321" cy="301" r="2.5" fill="#6C6686"/>
+        <text x="334" y="305" fill="#BEA9F8">CUSTOM CHAT</text>
+      </g>
+      <rect x="633" y="32" width="533" height="295" rx="23" fill="#120F21" stroke="#9271E8" stroke-opacity=".5"/>
+      <rect x="634" y="33" width="531" height="42" rx="22" fill="#232035"/>
+      <path d="M634 75H1165" stroke="#403957"/>
+      <circle cx="656" cy="54" r="4" fill="#F87171"/><circle cx="670" cy="54" r="4" fill="#FBBF24"/><circle cx="684" cy="54" r="4" fill="#34D399"/>
+      <text x="709" y="58" font-size="13" fill="#DFD7F2" font-weight="700" letter-spacing=".5">MULTI-VIEW</text>
+      <rect x="1040" y="45" width="102" height="19" rx="9.5" fill="#432576"/>
+      <circle cx="1052" cy="54.5" r="3.5" fill="#C4A6FF"/><text x="1062" y="58" fill="#E6D6FF" font-size="10.5" font-weight="700">AUDIO: 01</text>
+      <rect x="648" y="85" width="246" height="112" rx="12" fill="url(#card1)" stroke="#A88BFA" stroke-width="2"/>
+      <rect x="905" y="85" width="246" height="112" rx="12" fill="url(#card2)" stroke="#403954"/>
+      <rect x="648" y="207" width="246" height="105" rx="12" fill="url(#card3)" stroke="#403954"/>
+      <rect x="905" y="207" width="246" height="105" rx="12" fill="url(#card4)" stroke="#403954"/>
+      <path d="M649 179L710 121L744 151L767 133L818 179Z" fill="#B9A1FF" opacity=".22"/>
+      <path d="M649 186L715 153L765 168L819 112L889 186Z" fill="#D8C7FF" opacity=".10"/>
+      <path d="M910 183C931 130 959 166 983 125S1030 133 1050 150S1092 104 1146 179" fill="none" stroke="#72D7E0" stroke-opacity=".22" stroke-width="6"/>
+      <circle cx="824" cy="249" r="39" fill="#F0ABFC" opacity=".09"/>
+      <circle cx="818" cy="249" r="25" fill="none" stroke="#F0ABFC" opacity=".15"/>
+      <path d="M909 300L958 252L982 280L1012 236L1043 271L1077 243L1142 300Z" fill="#99F6E4" opacity=".13"/>
+      <use href="#play" transform="translate(771 139)"/><use href="#play" transform="translate(1028 139)"/><use href="#play" transform="translate(771 260)"/><use href="#play" transform="translate(1028 260)"/>
+      <g font-size="10" font-weight="700" fill="#EEE9FF">
+        <rect x="659" y="95" width="30" height="18" rx="8" fill="#291748"/><text x="667" y="107.5">01</text>
+        <rect x="916" y="95" width="30" height="18" rx="8" fill="#142631"/><text x="924" y="107.5">02</text>
+        <rect x="659" y="217" width="30" height="18" rx="8" fill="#2E1A38"/><text x="667" y="229.5">03</text>
+        <rect x="916" y="217" width="30" height="18" rx="8" fill="#172F36"/><text x="924" y="229.5">04</text>
+      </g>
+      <g transform="translate(865 178)" fill="#D6C2FF"><path d="M-10 -3H-6L0 -8V8L-6 3H-10Z"/><path d="M4 -5Q11 0 4 5M8 -8Q19 0 8 8" fill="none" stroke="#D6C2FF" stroke-width="2" stroke-linecap="round"/></g>
+      <use href="#muted" transform="translate(1122 178)"/><use href="#muted" transform="translate(865 294)"/><use href="#muted" transform="translate(1122 294)"/>
+    </g>
+  </g>
+  <rect x=".5" y=".5" width="1199" height="359" rx="27.5" fill="none" stroke="#6F5BA0" stroke-opacity=".52"/>
+</svg>

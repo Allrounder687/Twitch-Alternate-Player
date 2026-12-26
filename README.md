@@ -1,170 +1,175 @@
-# Twitch Alternate Player
+<h1 align="center">
+  <img src="./public/icons/icon128.png" alt="" width="64" height="64"><br>
+  Twitch Alternate Player
+</h1>
 
-> Watch up to 4 Twitch streams at once, your way — a free, open-source Chrome/Edge extension with a custom player, BTTV/FFZ/7TV chat, themes, layouts and per-channel settings.
+<p align="center"><strong>A customizable Twitch viewing experience for Chrome and Edge.</strong><br>Free, open source, and built for viewers who want more control.</p>
 
-[![Watch the demo](https://img.youtube.com/vi/MqxYGl09qfc/maxresdefault.jpg)](https://youtu.be/MqxYGl09qfc)
+<p align="center">
+  <a href="https://github.com/Allrounder687/Twitch-Alternate-Player/stargazers"><img src="https://img.shields.io/github/stars/Allrounder687/Twitch-Alternate-Player?style=for-the-badge&amp;logo=github&amp;color=8b5cf6" alt="GitHub stars"></a>
+  <a href="https://github.com/Allrounder687/Twitch-Alternate-Player/releases/latest"><img src="https://img.shields.io/github/v/release/Allrounder687/Twitch-Alternate-Player?style=for-the-badge&amp;label=release&amp;color=8b5cf6" alt="Latest release"></a>
+  <a href="https://github.com/Allrounder687/Twitch-Alternate-Player/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/Allrounder687/Twitch-Alternate-Player/release.yml?style=for-the-badge&amp;label=release%20CI" alt="Release workflow status"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-24a148?style=for-the-badge" alt="MIT license"></a>
+</p>
 
-▶️ **[Watch the demo video](https://youtu.be/MqxYGl09qfc)** · 📦 **[Download the latest release](https://github.com/Allrounder687/Twitch-Alternate-Player/releases/latest)**
+<p align="center">
+  <img src="./docs/assets/multiview-hero.svg" alt="Illustration of four streams in a grid with one selected audio source" width="100%">
+</p>
 
-![Chrome/Edge](https://img.shields.io/badge/Browser-Chrome%20%7C%20Edge-blue?logo=googlechrome&logoColor=white)
-![TypeScript](https://img.shields.io/badge/Built%20with-TypeScript-3178C6?logo=typescript&logoColor=white)
-![React](https://img.shields.io/badge/Popup-React%2018-61DAFB?logo=react&logoColor=black)
-![hls.js](https://img.shields.io/badge/Streaming-hls.js-FF6600)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green)](./LICENSE)
-![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
-[![Latest Release](https://img.shields.io/github/v/release/Allrounder687/Twitch-Alternate-Player?label=latest%20release&color=blueviolet)](https://github.com/Allrounder687/Twitch-Alternate-Player/releases/latest)
+<p align="center">
+  <a href="https://github.com/Allrounder687/Twitch-Alternate-Player/releases/latest"><strong>Download latest release</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://youtu.be/MqxYGl09qfc">Watch the demo</a>
+  &nbsp;·&nbsp;
+  <a href="#installation">Installation</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Allrounder687/Twitch-Alternate-Player/issues">Get help</a>
+</p>
 
-> **Not affiliated with Twitch Interactive, Inc.** This is an independent, open-source project by an Indian solo developer. "Twitch" is used descriptively to say what the extension works with.
+> [!NOTE]
+> This is an independent Manifest V3 extension, not affiliated with Twitch. It is installed manually as an unpacked extension; there is no Chrome Web Store listing yet.
 
-I'm Syed, an Indian solo developer. Building apps was my lifelong dream — I've built 10 apps so far, and I'm sharing them one by one as **FaiXal Builds**. This extension came from viewer frustration: one stream at a time on tournament days, a fixed layout, chat emotes split across providers, and no theme that suited my screen. So I built the player I wished existed.
+## Why Alternate Player?
 
----
+Tournaments, co-streams, different perspectives on the same event: watching Twitch doesn't have to mean juggling a pile of tabs. Alternate Player puts multiple streams, a customizable playback experience and chat controls into one browser-based player.
 
-## Features
+| Experience | What you get |
+| --- | --- |
+| **Multi-view** | An adaptive grid of up to four streams, with individual play/pause and volume controls. |
+| **Exclusive audio focus** | Select a stream with keys `1`–`4` or click a tile. Only the selected audio source is unmuted. |
+| **Custom chat** | Read-only IRC chat with native Twitch emotes, 7TV, BetterTTV and FrankerFaceZ; mention highlighting, adjustable font size and spacing. |
+| **Make it yours** | Four themes, custom accent colors, layout presets, latency and quality options. |
+| **Flexible playback** | HLS playback, audio-only options where available, and a detached pop-out player. |
 
-### Multi-stream
-- Watch up to **4 streams at once** in an auto-adapting grid
-- One audio source at a time — click a stream or press **1–4** to switch audio focus
-- Per-stream volume and play/pause; sessions persist across reloads
+<details>
+<summary><strong>Watch the original product demo</strong></summary>
 
-### Custom player
-- HLS-based player powered by [hls.js](https://github.com/video-dev/hls.js)
-- Quality selection: Auto, 1080p60, 720p60, 480p, 360p, Audio Only
-- 3-tier latency control: Ultra Low, Balanced, Stable
-- Popout player window with native playback controls
+[![Twitch Alternate Player demo video thumbnail](https://img.youtube.com/vi/MqxYGl09qfc/maxresdefault.jpg)](https://youtu.be/MqxYGl09qfc)
 
-### Custom chat
-- IRC chat built from scratch, connecting directly over WebSocket
-- **BTTV, FFZ and 7TV emotes**, each provider toggleable independently
-- @mention highlighting and XSS-safe rendering
-- Chat font size and spacing controls
+[Open the demo on YouTube](https://youtu.be/MqxYGl09qfc)
 
-### Themes & layouts
-| Preset | Description |
-|---|---|
-| Twitch Dark | Default dark theme |
-| Twitch Light | Light mode |
-| OLED Black | True black for OLED screens |
-| High Contrast | Maximum contrast for accessibility |
-
-Plus a custom accent colour, and layout presets: **Balanced**, **Minimalist**, **Chat Focused**, **Theater**.
-
-### Per-channel settings
-Quality, volume, latency and layout are saved per channel and override your global defaults. Reset any channel to defaults from the popup.
-
-### Channel events & mod tools
-- Predictions, Polls and Drops panel
-- In-player moderation panel for channels you moderate (uses your own Twitch Developer app Client ID via the Helix API)
-
-### Keyboard shortcuts
-| Key | Action |
-|---|---|
-| `Space` | Play / Pause |
-| `M` | Toggle Mute |
-| `F` | Toggle Fullscreen |
-| `T` | Toggle Theater mode |
-| `C` | Cycle layout presets |
-| `J` / `L` | Seek −10s / +10s |
-| `↑` / `↓` | Volume up / down |
-| `1`–`4` | Switch audio focus in multi-stream |
-
----
-
-## How it compares
-
-| | Default Twitch player | Twitch Alternate Player |
-|---|---|---|
-| Streams at once | 1 | Up to 4 in a grid |
-| Layout | Fixed | 4 presets + resizable chat |
-| Chat emotes | Twitch only | Twitch + BTTV + FFZ + 7TV |
-| Themes | Dark / Light | Dark, Light, OLED Black, High Contrast + accent colour |
-| Settings memory | Global | Per-channel quality, volume, latency, layout |
-| Latency control | On/off | 3 tiers |
-| Popout player | Theatre/fullscreen | Detached popout window |
-
----
+</details>
 
 ## Installation
 
-> **Honest limitation:** this extension is not on the Chrome Web Store yet, so installation is side-load. The full source is here for you to inspect first — that's the point of open source.
+### Download the extension
 
-### Option 1: Pre-built release (recommended)
-1. Go to the **[Releases page](https://github.com/Allrounder687/Twitch-Alternate-Player/releases/latest)** and download the `.zip` under **Assets**
-2. Extract the zip to any folder
-3. Open `chrome://extensions/` (Chrome) or `edge://extensions/` (Edge)
-4. Enable **Developer Mode** (toggle, top-right)
-5. Click **Load unpacked** and select the extracted folder
-6. Click the toolbar icon, enter a channel name, and enable the player
+1. Download the ZIP from the [latest GitHub release](https://github.com/Allrounder687/Twitch-Alternate-Player/releases/latest) and extract it to a permanent folder.
+2. Open `chrome://extensions/` in Chrome or `edge://extensions/` in Edge.
+3. Enable **Developer mode**, select **Load unpacked**, and choose the extracted folder containing `manifest.json`.
+4. Open a Twitch channel and enable the alternate player using the toolbar popup or the **Alt Player** control.
 
-### Option 2: Build from source
-Prerequisites: Node.js ≥ 18, Chrome or Edge.
+**Already installed?** Replace the files in your existing unpacked extension folder with the new ZIP contents, then click **Reload** on the extension card. Keeping the same folder preserves the extension ID and saved settings.
+
+### Build from source
+
+Use Node.js 20+ and a Chromium-based browser.
 
 ```bash
 git clone https://github.com/Allrounder687/Twitch-Alternate-Player.git
 cd Twitch-Alternate-Player
-npm install
+npm ci
+npm run typecheck
 npm run build
+npm run verify-package
 ```
 
-Then follow steps 3–6 above, selecting the `dist/` folder.
+Load the generated `dist/` folder as an unpacked extension using the same instructions above.
 
-### Updating
-Download the new release zip, extract it over your existing folder, then click the refresh icon on the extension card at `chrome://extensions/`.
+## Player and chat
 
----
+**Playback** · Select the available quality levels from the stream, choose Ultra Low, Balanced or Stable latency, and use the pop-out player or audio-only mode where supported.
 
-## Privacy
+**Chat** · Toggle providers individually (BTTV, FFZ, 7TV), highlight mentions and customize text size or spacing. The multi-stream grid prioritizes video; use the single-stream layout for the chat sidebar.
 
-- **Local-only.** No servers, no proxies, no analytics. The extension runs entirely in your browser.
-- Settings are stored in `chrome.storage` on your own machine/account.
-- Chat connects directly from your browser to Twitch IRC; emotes load from the BTTV/FFZ/7TV APIs.
-- Mod tools and Polls/Drops use OAuth with **your own** Twitch Developer app Client ID — no credentials are shared with the author.
-- Don't take my word for it: read the source. Issues and questions about permissions are welcome.
+**Appearance**
 
----
+| Theme | Purpose |
+| --- | --- |
+| Dark | Familiar low-light viewing |
+| Light | A brighter everyday layout |
+| OLED Black | True black background |
+| High Contrast | Increased visual contrast |
+
+Layout presets include Balanced, Minimalist, Chat Focused and Theater. Settings persist in browser storage, with support for existing channel-specific quality and volume overrides.
+
+**Optional tools** · Predictions, polls, drops and moderation controls are available in the player. Authenticated moderation requires your own Twitch Developer app Client ID and an authorized account. The latest release QA does not cover live moderation actions.
+
+## Keyboard shortcuts
+
+| Key | Action |
+| :---: | --- |
+| `Space` | Play / pause |
+| `M` | Mute |
+| `F` | Fullscreen |
+| `T` | Theater mode |
+| `C` | Cycle layout presets |
+| `J` / `L` | Seek backward / forward 10 seconds, where supported |
+| `↑` / `↓` | Volume up / down |
+| `1`–`4` | Select audio focus across streams |
+
+## Release quality
+
+The [latest release](https://github.com/Allrounder687/Twitch-Alternate-Player/releases/latest) is built from the tagged source by GitHub Actions. Builds check TypeScript, the manifest version, the required bundle files and license notices before publishing.
+
+The v2.0.1 release was downloaded and verified again after publication. Offline Chromium tests covered:
+
+- Four synthetic HLS streams playing together and exclusive audio focus on keys 1–4.
+- Removing the selected stream, channel navigation, and mocked chat/emote rendering.
+- Same-folder upgrades from v2.0.0 with saved preferences and extension identity preserved.
+
+These checks use synthetic video and mocked services. Actual Twitch service availability, real third-party emote availability and authenticated moderation are not covered. See the [QA instructions](./docs/release-qa.md) and [release notes](https://github.com/Allrounder687/Twitch-Alternate-Player/releases/latest).
+
+## Privacy and permissions
+
+The extension runs in the browser using direct connections to Twitch, its media delivery infrastructure, and enabled emote providers. There is no author-operated account server or analytics service in the current source. The extension stores preferences using Chrome storage (which may sync through your browser account); optional authorization data is stored locally. A locally generated device identifier is used in requests to Twitch.
+
+| Permission | Purpose |
+| --- | --- |
+| Storage | Save player, theme and channel preferences |
+| Tabs / activeTab / scripting | Integrate the alternate player into Twitch tabs |
+| Identity | Optional OAuth flow for account-authorized tools |
+| Host access | Twitch playback, chat, media CDNs and selected emote APIs |
+
+The complete [manifest](./public/manifest.json) lists the requested permissions and hosts. Inspect the source before installing a sideloaded extension, and raise permission questions in [Issues](https://github.com/Allrounder687/Twitch-Alternate-Player/issues).
 
 ## Development
 
+<p>
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&amp;logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/React%2018-20232A?logo=react&amp;logoColor=61DAFB" alt="React 18">
+  <img src="https://img.shields.io/badge/Webpack-2B3A42?logo=webpack&amp;logoColor=8DD6F9" alt="Webpack">
+  <img src="https://img.shields.io/badge/hls.js-FF6B35" alt="hls.js">
+  <img src="https://img.shields.io/badge/Manifest%20V3-635BFF" alt="Manifest V3">
+</p>
+
 ```bash
-npm run dev   # watch mode, auto-rebuilds on change
+npm run dev          # watch mode
+npm run typecheck    # TypeScript checks
+npm run build        # production bundle
+npm run verify-package
+npm audit --omit=dev
 ```
 
-Load the `dist/` folder as an unpacked extension. Background service-worker changes need a full extension reload; content-script changes only need a Twitch tab reload.
+| Path | Responsibility |
+| --- | --- |
+| `src/background/` | MV3 service worker, messaging, OAuth and stream-token cache |
+| `src/content/player/` | HLS player, chat, theme engine, multi-stream manager and controls |
+| `src/popup/` | React settings popup |
+| `src/popout/` | Detached player |
+| `scripts/` | Package verification and offline smoke test |
 
-Pushing a version tag triggers GitHub Actions to build and attach the zip to a new release:
-
-```bash
-git tag vX.Y.Z
-git push origin vX.Y.Z
-```
-
-### Architecture
-Manifest V3 extension, TypeScript + Webpack, React 18 popup:
-
-- `src/background/` — MV3 service worker: message handling, OAuth proxy, stream-token cache
-- `src/content/player/` — custom HLS player, IRC chat, emote manager, multi-stream grid, themes, layouts, mod tools
-- `src/popup/` — React settings UI
-- `src/popout/` — standalone popout player window
-
-### Tech stack
-TypeScript 5 · Webpack 5 · React 18 · hls.js 1.7 · Chrome MV3 · Twitch IRC over WebSocket · Twitch Helix API · BTTV/FFZ/7TV APIs
-
----
+Reload the unpacked extension after service-worker changes; refresh the Twitch tab for content-script changes. The [release QA guide](./docs/release-qa.md) describes the browser test and packaging process.
 
 ## Contributing
 
-Contributions are welcome — bug fixes, theme presets, layouts, tests, i18n and docs especially. See [CONTRIBUTING.md](./CONTRIBUTING.md) and issues labelled [`good first issue`](../../issues?q=is%3Aopen+label%3A%22good+first+issue%22).
+Contributions and thoughtful feedback are welcome, especially around playback stability, multiview, accessibility, chat performance, translations and theme presets.
 
-Feedback on multi-stream layout and chat performance on busy channels is especially valuable — open an issue and tell me what broke or what you'd want next.
-
-## Suggested repo topics
-
-`twitch` · `chrome-extension` · `edge-extension` · `manifest-v3` · `multistream` · `hls` · `bttv` · `7tv` · `ffz` · `open-source`
-
-## License
-
-[MIT](./LICENSE) © 2026 Syed Faisal Majeed
+- Read the [contributing guide](./CONTRIBUTING.md).
+- Browse [open issues](https://github.com/Allrounder687/Twitch-Alternate-Player/issues) or [start a discussion in a new issue](https://github.com/Allrounder687/Twitch-Alternate-Player/issues/new).
+- If Alternate Player is useful, [star the repository](https://github.com/Allrounder687/Twitch-Alternate-Player). Stars help others discover the project.
 
 ---
 
-*Built by Syed (FaiXal Builds), an Indian solo developer. Not affiliated with Twitch Interactive, Inc.*
+<p align="center"><strong>Built by Syed Faisal Majeed · FaiXal Builds</strong><br>
+Independent Indian solo developer · <a href="./LICENSE">MIT License</a> © 2026</p>
